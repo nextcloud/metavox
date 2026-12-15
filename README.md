@@ -60,6 +60,20 @@ An administrator gives the manage permission to groups on the MetaVox admin page
 
 ![The Files pane of the MetaVox admin page](screenshots/admin-fields.png)
 
+## Audit log
+
+MetaVox writes these administrator actions to the admin audit log (app `admin_audit`); on Nextcloud 36 and later each entry also carries its operation id.
+
+| Operation | When it is written |
+|-----------|--------------------|
+| `metavox.permission.granted` | The manage permission is given to an account or group, for one Team folder or for all |
+| `metavox.permission.revoked` | A manage permission is taken away |
+| `metavox.field.deleted` | A field definition is deleted |
+| `metavox.backup.restored` | Metadata is restored from a backup, with the number of rows restored per table |
+| `metavox.backup.downloaded` | A backup file is downloaded |
+| `metavox.license_key.updated` | The license key is saved or cleared (the key itself is never logged) |
+| `metavox.telemetry.updated` | Telemetry is turned on or off |
+
 ## Requirements
 
 - Nextcloud 31 to 35

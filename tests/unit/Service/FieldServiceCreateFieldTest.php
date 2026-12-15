@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Tests\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\Validation\LinkSettings;
 use OCA\MetaVox\Service\AccountService;
 use OCA\MetaVox\Validation\FieldValue;
@@ -82,7 +83,7 @@ class FieldServiceCreateFieldTest extends TestCase {
             $this->createMock(ICacheFactory::class),
             $this->createMock(LoggerInterface::class),
             $this->createMock(FileReferenceService::class),
-            $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)),
+            $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)), $this->createMock(AuditLogger::class),
         );
     }
 }

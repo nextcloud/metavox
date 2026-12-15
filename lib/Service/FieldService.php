@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\L10n\Translatable;
 use OCA\MetaVox\Validation\FieldDefinition;
 use OCA\MetaVox\Validation\FieldValue;
@@ -106,6 +107,7 @@ class FieldService {
     private FileReferenceService $fileReferences;
     private MetadataVersions $versions;
     private FieldValue $fieldValues;
+    private AuditLogger $auditLogger;
     private ICache $cache;
 
     // Request-scope cache for fields
@@ -118,7 +120,7 @@ class FieldService {
     private array $groupfoldersCache = [];
     private array $folderAccessCache = [];
 
-    public function __construct(IDBConnection $db, IGroupManager $groupManager, IUserManager $userManager, SearchWordsService $searchWords, ViewService $viewService, PushService $pushService, ICacheFactory $cacheFactory, LoggerInterface $logger, FileReferenceService $fileReferences, MetadataVersions $versions, FieldValue $fieldValues) {
+    public function __construct(IDBConnection $db, IGroupManager $groupManager, IUserManager $userManager, SearchWordsService $searchWords, ViewService $viewService, PushService $pushService, ICacheFactory $cacheFactory, LoggerInterface $logger, FileReferenceService $fileReferences, MetadataVersions $versions, FieldValue $fieldValues, AuditLogger $auditLogger) {
         $this->db = $db;
         $this->groupManager = $groupManager;
         $this->userManager = $userManager;
@@ -129,6 +131,7 @@ class FieldService {
         $this->fileReferences = $fileReferences;
         $this->versions = $versions;
         $this->fieldValues = $fieldValues;
+        $this->auditLogger = $auditLogger;
         // Prefer distributed cache (Redis) for cross-process presence & locking.
         // Falls back to local cache (APCu) if distributed is not configured.
         $this->cache = $cacheFactory->createDistributed('metavox')
@@ -516,14 +519,17 @@ public function deleteField(int $id): bool {
         // Clear cache after successful delete
         $this->clearFieldCache();
         $this->versions->bumpAll();
-
-        return true;
-
     } catch (\Exception $e) {
         // All or nothing; the error is the middleware's to answer.
         $this->db->rollBack();
         throw $e;
     }
+
+    $this->auditLogger->log('metavox.field.deleted', 'Field %s (%s) was deleted', [
+        'fieldId' => $id,
+        'fieldName' => (string)$fieldName,
+    ]);
+    return true;
 }
     // Groupfolder functionality
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Tests\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\Service\FieldService;
 use OCA\MetaVox\Service\FileReferenceService;
 use OCA\MetaVox\Service\MetadataVersions;
@@ -55,7 +56,7 @@ class FieldServiceRequiredFlagTest extends TestCase {
         $service = new FieldService($db, $this->createMock(IGroupManager::class), $this->createMock(IUserManager::class),
             $this->createMock(SearchWordsService::class), $this->createMock(ViewService::class), $this->createMock(PushService::class),
             $cacheFactory, $this->createMock(LoggerInterface::class), $this->createMock(FileReferenceService::class), $this->createMock(MetadataVersions::class),
-            new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)));
+            new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)), $this->createMock(AuditLogger::class));
 
         $this->assertSame([1 => true, 2 => false, 3 => false, 4 => false],
             array_column($service->getAllFields(), 'is_required', 'id'));

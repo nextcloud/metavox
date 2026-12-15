@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Tests\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\Validation\LinkSettings;
 use OCA\MetaVox\Service\AccountService;
 use OCA\MetaVox\Validation\FieldValue;
@@ -94,7 +95,7 @@ class FieldServiceStoredFormTest extends TestCase {
 
         return new FieldService($db, $this->createMock(IGroupManager::class), $this->createMock(IUserManager::class),
             $this->createMock(SearchWordsService::class), $this->createMock(ViewService::class), $this->createMock(PushService::class),
-            $cacheFactory, $this->createMock(LoggerInterface::class), $fileReferences, $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)));
+            $cacheFactory, $this->createMock(LoggerInterface::class), $fileReferences, $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)), $this->createMock(AuditLogger::class));
     }
 
     public function testAFileLinkOnAFileIsStoredNormalized(): void {

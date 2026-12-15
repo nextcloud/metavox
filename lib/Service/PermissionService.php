@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\L10n\Translatable;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -17,6 +18,7 @@ class PermissionService {
     private IUserManager $userManager;
     private IGroupManager $groupManager;
     private LoggerInterface $logger;
+    private AuditLogger $auditLogger;
 
     /** @var array<string, bool> In-request permission cache */
     private array $permissionCache = [];
@@ -31,12 +33,14 @@ class PermissionService {
         IDBConnection $db,
         IUserManager $userManager,
         IGroupManager $groupManager,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        AuditLogger $auditLogger
     ) {
         $this->db = $db;
         $this->userManager = $userManager;
         $this->groupManager = $groupManager;
         $this->logger = $logger;
+        $this->auditLogger = $auditLogger;
     }
 
     /**
@@ -207,9 +211,17 @@ class PermissionService {
                'created_at' => $qb->createNamedParameter($now),
                'updated_at' => $qb->createNamedParameter($now),
            ]);
-        $qb->executeStatement();
+        $inserted = $qb->executeStatement();
         // A grant changes what the cached checks answered.
         $this->permissionCache = [];
+        if ($inserted > 0) {
+            $this->auditLogger->log('metavox.permission.granted', $groupfolderId === null ? 'The %s %s was granted permission %s for all team folders' : 'The %s %s was granted permission %s for team folder %s', [
+                'holderType' => $holderKey === 'group_id' ? self::HOLDER_GROUP : self::HOLDER_USER,
+                'holderId' => $holder,
+                'permissionType' => $permissionType,
+                'groupfolderId' => $groupfolderId ?? '',
+            ]);
+        }
     }
 
     /**
@@ -217,11 +229,35 @@ class PermissionService {
      * group), so a user grant can't be removed through the group route.
      */
     public function revokePermission(int $id, string $holder): bool {
+        $holderColumn = $holder === self::HOLDER_GROUP ? 'group_id' : 'user_id';
+        $qb = $this->db->getQueryBuilder();
+        $qb->select('*')
+           ->from('metavox_permissions')
+           ->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+           ->andWhere($qb->expr()->isNotNull($holderColumn));
+        $result = $qb->executeQuery();
+        $row = $result->fetch();
+        $result->closeCursor();
+        if ($row === false) {
+            return false;
+        }
+
         $qb = $this->db->getQueryBuilder();
         $qb->delete('metavox_permissions')
            ->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-           ->andWhere($qb->expr()->isNotNull($holder === self::HOLDER_GROUP ? 'group_id' : 'user_id'));
-        return $qb->executeStatement() > 0;
+           ->andWhere($qb->expr()->isNotNull($holderColumn));
+        if ($qb->executeStatement() === 0) {
+            return false;
+        }
+
+        $this->auditLogger->log('metavox.permission.revoked', $row['groupfolder_id'] === null ? 'Permission %s of the %s %s (%s for all team folders) was revoked' : 'Permission %s of the %s %s (%s for team folder %s) was revoked', [
+            'permissionId' => $id,
+            'holderType' => $holder === self::HOLDER_GROUP ? self::HOLDER_GROUP : self::HOLDER_USER,
+            'holderId' => (string)$row[$holderColumn],
+            'permissionType' => (string)$row['permission_type'],
+            'groupfolderId' => $row['groupfolder_id'] === null ? '' : (int)$row['groupfolder_id'],
+        ]);
+        return true;
     }
 
     /**
