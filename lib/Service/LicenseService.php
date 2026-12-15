@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\MetaVox\Service;
 
 use OCA\MetaVox\AppInfo\Application;
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -35,6 +36,7 @@ class LicenseService {
 		private IUserManager $userManager,
 		private LoggerInterface $logger,
 		private IL10N $l,
+		private AuditLogger $auditLogger,
 		private ?IRegistry $subscriptionRegistry = null,
 	) {
 	}
@@ -46,11 +48,14 @@ class LicenseService {
 	}
 
 	public function setLicenseKey(string $key): void {
-		$this->appConfig->setValueString(Application::APP_ID, 'license_key', trim($key));
+		$key = trim($key);
+		$this->appConfig->setValueString(Application::APP_ID, 'license_key', $key);
 		// Clear cached validation when key changes
 		$this->appConfig->deleteKey(Application::APP_ID, 'license_valid');
 		$this->appConfig->deleteKey(Application::APP_ID, 'license_info');
 		$this->appConfig->deleteKey(Application::APP_ID, 'license_limits');
+		$cleared = $key === '';
+		$this->auditLogger->log('metavox.license_key.updated', $cleared ? 'The license key was cleared' : 'The license key was changed', ['cleared' => $cleared]);
 	}
 
 	public function getLicenseServerUrl(): string {

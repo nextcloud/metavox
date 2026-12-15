@@ -6,6 +6,7 @@ namespace OCA\MetaVox\Controller;
 
 use OCA\MetaVox\Access\Access;
 use OCA\MetaVox\Access\RequireAccess;
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\Exception\RequestException;
 use OCA\MetaVox\L10n\Translatable;
 use OCA\MetaVox\Service\BackupReader;
@@ -48,6 +49,7 @@ class BackupController extends Controller {
         private readonly FileLinkPathCleanup $fileLinkCleanup,
         private readonly SearchWordsService $searchWords,
         private readonly MetadataVersions $versions,
+        private readonly AuditLogger $auditLogger,
     ) {
         parent::__construct($appName, $request);
         $this->cache = $cacheFactory->createDistributed('metavox')
@@ -155,6 +157,7 @@ class BackupController extends Controller {
             // TRANSLATORS Error when the backup file to download or restore no longer exists
             throw RequestException::notFound(Translatable::t('Backup not found'));
         }
+        $this->auditLogger->log('metavox.backup.downloaded', 'Backup %s was downloaded', ['filename' => $filename]);
 
         $isGz = str_ends_with($filename, '.gz');
         $contentType = $isGz ? 'application/gzip' : 'application/json';
@@ -292,6 +295,12 @@ class BackupController extends Controller {
 
             $start = microtime(true);
             $restored = $this->doRestore($path, $isGz, $totalRows);
+            $this->auditLogger->log('metavox.backup.restored', 'Metadata was restored from backup %s (%s fields, %s team folder values, %s file values)', [
+                'filename' => $filename,
+                'fields' => $restored['metavox_gf_fields'],
+                'folderValues' => $restored['metavox_gf_metadata'],
+                'fileValues' => $restored['metavox_file_gf_meta'],
+            ]);
             // An older backup still has paths in its file links.
             $this->fileLinkCleanup->run();
             $this->searchWords->rebuildAll();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Tests\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\Validation\LinkSettings;
 use OCA\MetaVox\Service\AccountService;
 use OCA\MetaVox\Validation\FieldValue;
@@ -40,6 +41,7 @@ class FieldServiceFolderFieldsTest extends TestCase {
     private array $assigned = [7 => [5, 9]];
 
     private int $assignQueries = 0;
+    private ?AuditLogger $auditLogger = null;
 
     private function service(): FieldService {
         $this->cache['fields_all'] ??= self::FIELDS;
@@ -69,7 +71,7 @@ class FieldServiceFolderFieldsTest extends TestCase {
             $factory,
             $this->createMock(LoggerInterface::class),
             $this->createMock(FileReferenceService::class),
-            $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)),
+            $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)), $this->auditLogger ?? $this->createMock(AuditLogger::class),
         );
     }
 
@@ -178,5 +180,13 @@ class FieldServiceFolderFieldsTest extends TestCase {
         $this->service()->deleteField(7);
 
         $this->assertArrayNotHasKey('field_folders_7', $this->cache);
+    }
+
+    public function testDeletingAFieldIsAudited(): void {
+        $this->auditLogger = $this->createMock(AuditLogger::class);
+        $this->auditLogger->expects($this->once())->method('log')
+            ->with('metavox.field.deleted', 'Field %s (%s) was deleted', ['fieldId' => 7, 'fieldName' => 'file_gf_status']);
+
+        $this->assertTrue($this->service()->deleteField(7));
     }
 }

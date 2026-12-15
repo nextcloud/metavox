@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Tests\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCA\MetaVox\Validation\LinkSettings;
 use OCA\MetaVox\Service\AccountService;
 use OCA\MetaVox\Validation\FieldValue;
@@ -35,6 +36,7 @@ class FieldServiceInUseTest extends TestCase {
     private array $set = [];
     private ?string $joined = null;
     private ?SearchWordsService $words = null;
+    private ?AuditLogger $auditLogger = null;
 
     /** $inUse: assigned to an existing team folder. $taken: another field already has the new name. $stored: the field as it is. */
     private function service(bool $inUse, bool $taken = false, array $stored = ['field_name' => 'file_gf_status', 'field_label' => 'Status', 'field_type' => 'text', 'is_required' => 0, 'applies_to_groupfolder' => 0]): FieldService {
@@ -84,7 +86,7 @@ class FieldServiceInUseTest extends TestCase {
             $this->createMock(ICacheFactory::class),
             $this->createMock(LoggerInterface::class),
             $this->createMock(FileReferenceService::class),
-            $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)),
+            $this->createMock(MetadataVersions::class), new FieldValue($this->createMock(AccountService::class), $this->createMock(LinkSettings::class)), $this->auditLogger ?? $this->createMock(AuditLogger::class),
         );
     }
 
@@ -185,6 +187,8 @@ class FieldServiceInUseTest extends TestCase {
     }
 
     public function testDeletingAFieldInUseIsRefused(): void {
+        $this->auditLogger = $this->createMock(AuditLogger::class);
+        $this->auditLogger->expects($this->never())->method('log');
         $service = $this->service(inUse: true);
         $this->assertRefused(['field' => 'Cannot delete (in use)'], fn () => $service->deleteField(5));
     }

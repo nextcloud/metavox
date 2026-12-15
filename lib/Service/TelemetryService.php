@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace OCA\MetaVox\Service;
 
+use OCA\MetaVox\AuditLog\AuditLogger;
 use OCP\Http\Client\IClientService;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -29,6 +30,7 @@ class TelemetryService {
     private IGroupManager $groupManager;
     private LicenseService $licenseService;
     private ?IRegistry $subscriptionRegistry;
+    private AuditLogger $auditLogger;
 
     public function __construct(
         IClientService $httpClient,
@@ -39,6 +41,7 @@ class TelemetryService {
         IUserManager $userManager,
         IGroupManager $groupManager,
         LicenseService $licenseService,
+        AuditLogger $auditLogger,
         ?IRegistry $subscriptionRegistry = null
     ) {
         $this->httpClient = $httpClient;
@@ -50,6 +53,7 @@ class TelemetryService {
         $this->groupManager = $groupManager;
         $this->licenseService = $licenseService;
         $this->subscriptionRegistry = $subscriptionRegistry;
+        $this->auditLogger = $auditLogger;
     }
 
     /**
@@ -66,6 +70,7 @@ class TelemetryService {
     public function setEnabled(bool $enabled): void {
         $this->appConfig->setValueString(self::APP_ID, 'telemetry_enabled', $enabled ? 'true' : 'false');
         $this->logger->info('TelemetryService: Telemetry ' . ($enabled ? 'enabled' : 'disabled'));
+        $this->auditLogger->log('metavox.telemetry.updated', $enabled ? 'Telemetry was turned on' : 'Telemetry was turned off', ['enabled' => $enabled]);
     }
 
     /**
